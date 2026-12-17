@@ -119,7 +119,37 @@ async function standee(url, height) {
   g.add(plane);
   const b = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.32, w * 0.34, 0.08, 48), new THREE.MeshPhysicalMaterial({ color: '#fff', roughness: 0.08, transmission: 0.6, thickness: 0.6, clearcoat: 1 }));
   b.position.y = 0.04; b.scale.z = 0.55; g.add(b);
+  g.userData.video = useMotion(url, plane, w, height);
   return g;
+}
+// 움직이는 캐릭터 — 그림 옆 motion/{이름}.webm(투명 VP9)이 재생되면 그림 대신 영상을 붙인다.
+// 영상 틀은 그림보다 좌우 10%·위 6%·아래 1% 넓다(팔·귀가 그림 밖으로 나가는 자리). 재생 못 하면 그림 그대로.
+const MOTION_PAD = { side: 0.10, top: 0.06, bottom: 0.01 };
+const CAN_ALPHA_WEBM = (() => {
+  const ua = navigator.userAgent;
+  const safari = /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg|Android/.test(ua); // 사파리는 VP9 투명을 못 그린다
+  return !safari && !!document.createElement('video').canPlayType('video/webm; codecs="vp9"');
+})();
+function useMotion(url, plane, w, height) {
+  if (!CAN_ALPHA_WEBM) return null;
+  const v = document.createElement('video');
+  v.crossOrigin = 'anonymous'; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+  v.src = url.replace(/([\w-]+)\.(png|webp)$/, 'motion/$1.webm');
+  v.addEventListener('playing', () => {
+    if (plane.userData.motion) return;
+    const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace;
+    const P = MOTION_PAD, pw = w * (1 + 2 * P.side), ph = height * (1 + P.top + P.bottom);
+    plane.geometry.dispose(); plane.geometry = new THREE.PlaneGeometry(pw, ph);
+    plane.position.y = 0.06 - height * P.bottom + ph / 2;
+    plane.material.map = tex; plane.material.needsUpdate = true;
+    plane.customDepthMaterial.map = tex; plane.customDepthMaterial.needsUpdate = true;
+    plane.userData.motion = tex; window.__motion = (window.__motion || 0) + 1;
+    const tick = () => { dirty = true; v.requestVideoFrameCallback(tick); };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick); else setInterval(() => { dirty = true; }, 40);
+  });
+  v.play().catch(() => {});
+  return v;
 }
 // 선물상자 — 뚜껑은 뒤쪽 모서리 경첩(userData.lid)에 달려 있어 열 수 있다
 function giftBox(s, color, ribbon) {
@@ -450,6 +480,7 @@ async function reveal(n, i) {
   $('countNum').textContent = '3';
   addOpenedLook(i, n);
   show('reveal'); revealG.visible = true; setRevealCamera();
+  revealG.children.forEach((o) => { const v = o.userData.video; if (v) { v.currentTime = 0; v.play().catch(() => {}); } }); // 축하 캐릭터는 처음부터
   // 상자가 올라오고(0~0.45초) → 뚜껑이 튀어 날아가고(0.35~0.85초) → 카드가 솟는다(0.45~1.0초)
   giftG.position.y = -3; lidH.position.copy(lidBase); lidH.rotation.set(0, 0, 0);
   cardG.visible = false; cardG.position.set(0, 0.8, 0.3); cardG.scale.setScalar(0.4); confG.position.y = 2;
