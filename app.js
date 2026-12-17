@@ -89,7 +89,7 @@ function fit() {
   const s = Math.min(innerWidth / 1920, innerHeight / 1080);
   const app = $('app');
   app.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
-  if (renderer) { renderer.setPixelRatio(Math.min(2, s * (devicePixelRatio || 1))); renderer.setSize(1920, 1080, false); need(); }
+  if (renderer) { renderer.setPixelRatio(Math.min(1.25, s * (devicePixelRatio || 1))); renderer.setSize(1920, 1080, false); need(); }
 }
 addEventListener('resize', fit);
 
@@ -144,7 +144,8 @@ function useMotion(url, plane, w, height) {
     const P = MOTION_PAD, pw = w * (1 + 2 * P.side), ph = height * (1 + P.top + P.bottom);
     plane.geometry.dispose(); plane.geometry = new THREE.PlaneGeometry(pw, ph);
     plane.position.y = 0.06 - height * P.bottom + ph / 2;
-    plane.material.map = tex; plane.material.needsUpdate = true;
+    plane.material.map = tex; plane.material.transparent = true; plane.material.alphaTest = 0.02; plane.material.needsUpdate = true; // 테두리를 부드럽게 섞는다
+    plane.castShadow = false; shadowDirty = true; // 움직이는 그림자를 매 장면 다시 그리지 않게
     plane.customDepthMaterial.map = tex; plane.customDepthMaterial.needsUpdate = true;
     plane.userData.motion = tex; window.__motion = (window.__motion || 0) + 1;
     const tick = () => { dirty = true; v.requestVideoFrameCallback(tick); };
@@ -203,8 +204,8 @@ const RO = new THREE.Vector3(200, 0, 0); // 공개 무대 자리 — 우체국 �
 let scene, camera, room, cab, revealG, giftG, lidH, lidBase, cardG, cardNum, confG;
 let doorMap = {}; // 칸 index → { hinge, door, x, y, extra:[] }
 let pickables = [];
-let dirty = true;
-const need = () => { dirty = true; };
+let dirty = true, shadowDirty = true;
+const need = () => { dirty = true; shadowDirty = true; };
 const tweens = [];
 function tween(dur, fn, delay = 0) {
   return new Promise((res) => tweens.push({ t0: performance.now() + delay, dur, fn, res }));
@@ -217,6 +218,7 @@ async function initScene() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; // 그림자는 무대가 바뀔 때만 다시 계산(영상 장면마다 계산하면 끊긴다)
   $('stage').appendChild(renderer.domElement);
   fit();
   scene = new THREE.Scene(); scene.background = ROOM_BG.clone();
@@ -299,10 +301,10 @@ function loop(now) {
     const tw = tweens[i];
     if (now < tw.t0) continue;
     const p = Math.min(1, Math.max(0, (now - tw.t0) / tw.dur));
-    tw.fn(p); dirty = true;
+    tw.fn(p); dirty = true; shadowDirty = true;
     if (p >= 1) { tweens.splice(i, 1); tw.res(); }
   }
-  if (dirty) { dirty = false; renderer.render(scene, camera); window.__frames = (window.__frames || 0) + 1; }
+  if (dirty) { dirty = false; if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; } renderer.render(scene, camera); window.__frames = (window.__frames || 0) + 1; }
 }
 
 function setRoomCamera() {
