@@ -55,6 +55,8 @@ document.body.insertAdjacentHTML('afterbegin', `<div id="app">
       </form>
     </div>
 
+    <button class="abs btn subbtn music on" id="btnMusic" type="button" title="배경 캐럴 켜기·끄기">🔊 캐럴</button>
+
     <!-- 사서함 -->
     <div id="vBox" class="hide">
       <div class="abs sub">1번부터 차례로 나와<br>마음에 드는 사서함을 열어요<br>마니또는 3초만 보여요</div>
@@ -496,6 +498,21 @@ async function reveal(n, i) {
 }
 
 /* ---------- 선생님 메뉴 ---------- */
+// 배경 캐럴 — 브라우저가 소리를 막으므로 첫 클릭 때 켠다. 끄면 이 브라우저에 기억(We Wish You a Merry Christmas, FreePD CC0)
+const carol = new Audio(ASSET('carol.mp3')); carol.loop = true; carol.volume = 0.35;
+let musicOn = true; try { musicOn = localStorage.getItem('manito-music') !== 'off'; } catch {}
+const musicLabel = () => { $('btnMusic').textContent = musicOn ? '🔊 캐럴' : '🔇 캐럴 꺼짐'; };
+const playCarol = () => { if (musicOn) carol.play().catch(() => {}); };
+musicLabel();
+document.addEventListener('pointerdown', playCarol, { once: true });
+$('btnMusic').addEventListener('click', (e) => {
+  e.stopPropagation();
+  musicOn = !musicOn;
+  try { localStorage.setItem('manito-music', musicOn ? 'on' : 'off'); } catch {}
+  if (musicOn) carol.play().catch(() => {}); else carol.pause();
+  musicLabel();
+});
+
 $('btnTeacher').addEventListener('click', () => {
   const m = openModal(`<h2>🔒 선생님 메뉴</h2><p>선생님 암호 4자리를 입력해 주세요</p>
     <form id="pinForm"><input class="pinIn" id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off" title="숫자 4자리">

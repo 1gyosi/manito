@@ -38,6 +38,7 @@ input:focus{outline:none;border-color:var(--green)}
 .subbtn{background:var(--cream);color:var(--brown);box-shadow:0 4px 0 var(--line)}
 .greenbtn{background:var(--green);color:#fff;box-shadow:0 4px 0 #1b4a31}
 .teacher{right:56px;top:34px;font-size:22px;padding:12px 22px}
+.music{right:240px;top:34px;font-size:22px;padding:12px 22px;z-index:5}
 .envtitle{left:0;right:0;top:54px;text-align:center;font:400 54px Jua;color:#fff8ea;text-shadow:0 3px 10px rgba(0,0,0,.35)}
 body[data-view=reveal] .brand{color:#e9f5ee}
 .count{right:64px;top:44px;width:112px;height:112px;border-radius:50%;background:var(--red);color:#fff;font:400 66px Jua;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 10px rgba(200,72,63,.18)}
